@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Repair Execution Console</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <h1>Repair Receiver</h1>
+          <p>执行编排控制台</p>
+        </div>
+        <nav class="nav" id="nav"></nav>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <h2 id="view-title">系统概览</h2>
+            <p id="view-subtitle">查看服务状态与配置规模</p>
+          </div>
+          <button class="btn btn-ghost" id="refresh-all-btn" type="button">刷新全部</button>
+        </header>
+
+        <section class="panel" data-view="overview">
+          <div class="grid-3">
+            <article class="stat-card">
+              <p class="label">服务健康</p>
+              <p class="value" id="stat-health">-</p>
+            </article>
+            <article class="stat-card">
+              <p class="label">仓库配置</p>
+              <p class="value" id="stat-repos">0</p>
+            </article>
+            <article class="stat-card">
+              <p class="label">执行器配置</p>
+              <p class="value" id="stat-executors">0</p>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>服务信息</h3>
+              <button class="btn btn-ghost" id="refresh-info-btn" type="button">刷新</button>
+            </div>
+            <pre id="info-json" class="json"></pre>
+          </article>
+        </section>
+
+        <section class="panel hidden" data-view="repositories">
+          <article class="card">
+            <div class="card-header">
+              <h3>仓库配置</h3>
+              <button class="btn btn-ghost" id="repo-reset-btn" type="button">重置表单</button>
+            </div>
+            <form id="repo-form" class="form-grid">
+              <label>repoKey<input name="repoKey" required /></label>
+              <label>provider<input name="provider" value="git" /></label>
+              <label>repoUrl<input name="repoUrl" placeholder="https://git.example.com/org/repo.git" /></label>
+              <label>localPath<input name="localPath" placeholder="可选：已有本地仓库路径" /></label>
+              <label>stableBranch<input name="stableBranch" value="main" /></label>
+              <label>credentialRef<input name="credentialRef" placeholder="如 openclaw-auth" /></label>
+              <label>match.services (逗号分隔)<input name="services" placeholder="order-service, payment-service" /></label>
+              <label>delivery.branchPrefix<input name="branchPrefix" value="bugfix" /></label>
+              <label>delivery.pushRemote<input name="pushRemote" value="origin" /></label>
+              <label>quality.lintCommands (逗号分隔)<input name="lintCommands" placeholder="npm run lint" /></label>
+              <label>quality.testCommands (逗号分隔)<input name="testCommands" placeholder="npm test" /></label>
+              <label class="inline-check"><input type="checkbox" name="isDefault" /> isDefault</label>
+              <label class="inline-check"><input type="checkbox" name="autoPush" /> delivery.autoPush</label>
+              <label class="inline-check"><input type="checkbox" name="openPr" /> delivery.openPr</label>
+              <label class="inline-check"><input type="checkbox" name="allowSkip" /> quality.allowSkip</label>
+              <div class="form-actions">
+                <button class="btn" type="submit">保存仓库配置</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>已注册仓库</h3>
+              <button class="btn btn-ghost" id="repo-refresh-btn" type="button">刷新</button>
+            </div>
+            <div id="repo-list" class="list"></div>
+          </article>
+        </section>
+
+        <section class="panel hidden" data-view="credentials">
+          <article class="card">
+            <div class="card-header">
+              <h3>凭据配置</h3>
+              <button class="btn btn-ghost" id="credential-reset-btn" type="button">重置表单</button>
+            </div>
+            <form id="credential-form" class="form-grid">
+              <label>credentialKey<input name="credentialKey" required /></label>
+              <label>type<input name="type" value="token" /></label>
+              <label>refs.tokenEnv<input name="tokenEnv" placeholder="OPENCLAW_API_TOKEN" /></label>
+              <label>refs.usernameEnv<input name="usernameEnv" placeholder="GIT_USER" /></label>
+              <label>refs.passwordEnv<input name="passwordEnv" placeholder="GIT_PASSWORD" /></label>
+              <label>refs.sshKeyPathEnv<input name="sshKeyPathEnv" placeholder="GIT_SSH_KEY" /></label>
+              <label>refs.knownHostsPathEnv<input name="knownHostsPathEnv" placeholder="GIT_KNOWN_HOSTS" /></label>
+              <label class="full">note<textarea name="note" rows="3" placeholder="备注说明"></textarea></label>
+              <div class="form-actions">
+                <button class="btn" type="submit">保存凭据配置</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>已注册凭据</h3>
+              <button class="btn btn-ghost" id="credential-refresh-btn" type="button">刷新</button>
+            </div>
+            <div id="credential-list" class="list"></div>
+          </article>
+        </section>
+
+        <section class="panel hidden" data-view="executors">
+          <article class="card">
+            <div class="card-header">
+              <h3>执行器配置</h3>
+              <button class="btn btn-ghost" id="executor-reset-btn" type="button">重置表单</button>
+            </div>
+            <form id="executor-form" class="form-grid">
+              <label>executorKey<input name="executorKey" required /></label>
+              <label>kind<input name="kind" value="openclaw-gateway" /></label>
+              <label>endpoint<input name="endpoint" required placeholder="https://openclaw.example.com" /></label>
+              <label>executePath<input name="executePath" value="/v1/execute-repair" /></label>
+              <label>healthPath<input name="healthPath" value="/health" /></label>
+              <label>chat.path<input name="chatPath" value="/v1/chat/completions" /></label>
+              <label>chat.model<input name="chatModel" placeholder="如 zai/glm-4.7" /></label>
+              <label>credentialRef<input name="credentialRef" /></label>
+              <label>priority<input type="number" name="priority" value="100" /></label>
+              <label>match.repoKeys (逗号分隔)<input name="repoKeys" placeholder="order-service" /></label>
+              <label>match.services (逗号分隔)<input name="services" placeholder="order-service" /></label>
+              <label>match.tags (逗号分隔)<input name="tags" placeholder="prod,cn" /></label>
+              <label>agents.preferred (逗号分隔)<input name="preferredAgents" placeholder="claude-code,codex" /></label>
+              <label>agents.fallback (逗号分隔)<input name="fallbackAgents" placeholder="codex" /></label>
+              <label>machine.label<input name="machineLabel" /></label>
+              <label>machine.region<input name="machineRegion" /></label>
+              <label>capacity.maxConcurrent<input type="number" name="maxConcurrent" value="1" min="1" /></label>
+              <label class="inline-check"><input type="checkbox" name="enabled" checked /> enabled</label>
+              <label class="inline-check"><input type="checkbox" name="isDefault" /> isDefault</label>
+              <div class="form-actions">
+                <button class="btn" type="submit">保存执行器配置</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>已注册执行器</h3>
+              <button class="btn btn-ghost" id="executor-refresh-btn" type="button">刷新</button>
+            </div>
+            <div id="executor-list" class="list"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>执行器对话测试</h3>
+            </div>
+            <form id="executor-chat-form" class="form-grid">
+              <label>executorKey<input name="executorKey" required placeholder="如 openclaw-local" /></label>
+              <label>chatPath<input name="chatPath" value="/v1/chat/completions" /></label>
+              <label>model<input name="model" placeholder="可选，未填则走执行器默认" /></label>
+              <label>temperature<input type="number" step="0.1" min="0" max="2" name="temperature" value="0.1" /></label>
+              <label>maxTokens<input type="number" min="1" name="maxTokens" value="256" /></label>
+              <label>timeoutMs<input type="number" min="1000" step="1000" name="timeoutMs" value="20000" /></label>
+              <label class="inline-check"><input type="checkbox" name="includeHealthCheck" checked /> includeHealthCheck</label>
+              <label class="full">prompt<textarea name="prompt" rows="3">请返回 OK，并用一句话说明你已准备好执行代码修复任务。</textarea></label>
+              <div class="form-actions">
+                <button class="btn" type="submit">执行对话测试</button>
+              </div>
+            </form>
+            <pre id="executor-chat-result" class="json"></pre>
+          </article>
+        </section>
+
+        <section class="panel hidden" data-view="trigger">
+          <article class="card">
+            <div class="card-header">
+              <h3>触发修复事件</h3>
+            </div>
+            <form id="trigger-form" class="form-grid">
+              <label>eventId<input name="eventId" required placeholder="evt_20260419_1001" /></label>
+              <label>repoKey<input name="repoKey" placeholder="可选：直接指定仓库" /></label>
+              <label>dispatchMode
+                <select name="dispatchMode">
+                  <option value="plan">plan</option>
+                  <option value="executor_http">executor_http</option>
+                  <option value="mock_success">mock_success</option>
+                </select>
+              </label>
+              <label>bug.bugId<input name="bugId" required /></label>
+              <label>bug.title<input name="title" required /></label>
+              <label>bug.service<input name="service" placeholder="order-service" /></label>
+              <label>bug.severity
+                <select name="severity">
+                  <option value="P0">P0</option>
+                  <option value="P1" selected>P1</option>
+                  <option value="P2">P2</option>
+                  <option value="P3">P3</option>
+                </select>
+              </label>
+              <label>bug.tags (逗号分隔)<input name="tags" placeholder="payment,critical" /></label>
+              <label class="full">bug.description<textarea name="description" rows="3" placeholder="异常描述"></textarea></label>
+              <label class="full">sample log<textarea name="sampleLog" rows="4" placeholder="TypeError: Cannot read property ..."></textarea></label>
+              <div class="form-actions">
+                <button class="btn" type="submit">提交修复事件</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>最近触发结果</h3>
+            </div>
+            <pre id="trigger-result" class="json"></pre>
+          </article>
+        </section>
+
+        <section class="panel hidden" data-view="jobs">
+          <article class="card">
+            <div class="card-header">
+              <h3>任务列表</h3>
+              <div class="inline-tools">
+                <select id="jobs-filter-status">
+                  <option value="">全部状态</option>
+                  <option value="accepted">accepted</option>
+                  <option value="planned">planned</option>
+                  <option value="dispatched">dispatched</option>
+                  <option value="completed">completed</option>
+                  <option value="failed">failed</option>
+                </select>
+                <button class="btn btn-ghost" id="jobs-refresh-btn" type="button">刷新</button>
+              </div>
+            </div>
+            <div id="job-list" class="list"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>任务详情 / 重新派发</h3>
+            </div>
+            <form id="redispatch-form" class="inline-form">
+              <label>jobId<input name="jobId" required placeholder="job_xxx" /></label>
+              <label>dispatchMode
+                <select name="dispatchMode">
+                  <option value="plan">plan</option>
+                  <option value="executor_http">executor_http</option>
+                  <option value="mock_success">mock_success</option>
+                </select>
+              </label>
+              <button class="btn" type="submit">重新派发</button>
+            </form>
+            <pre id="job-detail" class="json"></pre>
+          </article>
+        </section>
+
+        <footer class="footer">
+          <span id="status-text">Ready</span>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
